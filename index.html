@@ -1,0 +1,609 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DriveShare — Upload &amp; Browse</title>
+<style>
+  :root{
+    --bg:#fafaf9; --card:#fff; --ink:#171717; --muted:#737373; --line:#e7e5e4;
+    --accent:#171717; --ok:#15803d; --err:#b91c1c; --warn:#b45309;
+    --radius:18px; --shadow:0 1px 2px rgba(0,0,0,.04),0 12px 32px rgba(0,0,0,.05);
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    -webkit-font-smoothing:antialiased}
+  a{color:inherit}
+  .wrap{max-width:880px;margin:0 auto;padding:0 20px 72px}
+  /* header */
+  header.top{display:flex;align-items:center;justify-content:space-between;gap:16px;
+    padding:20px 0;border-bottom:1px solid var(--line)}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:650;letter-spacing:-.02em;font-size:17px}
+  .brand .dot{width:26px;height:26px;border-radius:8px;background:var(--ink);display:grid;place-items:center}
+  .brand .dot svg{width:15px;height:15px}
+  .limits{font-size:12.5px;color:var(--muted);white-space:nowrap}
+  .limits b{color:var(--ink);font-weight:600}
+  /* hero */
+  .hero{padding:44px 0 24px;text-align:center}
+  .hero h1{font-size:clamp(28px,5vw,42px);line-height:1.15;margin:0 0 10px;letter-spacing:-.03em;font-weight:700}
+  .hero p{margin:0 auto;color:var(--muted);max-width:520px;font-size:16px}
+  /* tabs */
+  .tabs{display:flex;justify-content:center;margin:26px 0 20px}
+  .tabbar{display:inline-flex;background:#f0efee;border:1px solid var(--line);border-radius:999px;padding:4px}
+  .tabbar button{border:0;background:transparent;padding:9px 22px;border-radius:999px;font:inherit;
+    font-size:14.5px;font-weight:600;color:var(--muted);cursor:pointer}
+  .tabbar button.active{background:var(--card);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.1)}
+  /* panels / cards */
+  .panel{display:none}
+  .panel.active{display:block}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+  /* dropzone */
+  .drop{position:relative;overflow:hidden;padding:44px 24px;text-align:center;cursor:pointer;transition:border-color .15s,background .15s;
+    border:1.5px dashed #d6d3d1;border-radius:var(--radius);background:var(--card)}
+  .drop:hover,.drop.over{border-color:var(--ink);background:#fcfcfc}
+  .drop .icon{width:48px;height:48px;margin:0 auto 14px;border-radius:14px;background:#f5f5f4;
+    display:grid;place-items:center}
+  .drop .icon svg{width:22px;height:22px;color:var(--ink)}
+  .drop h2{margin:0 0 6px;font-size:17px;font-weight:650;letter-spacing:-.01em}
+  .drop p{margin:0;color:var(--muted);font-size:14px}
+  .drop p b{color:var(--ink)}
+  /* Real file input overlaid on the whole dropzone: a tap lands directly
+     on the native input, so Android/WebView reliably opens the file picker
+     (a hidden input + JS .click() gets ignored in many WebViews). */
+  input[type=file]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;z-index:3;margin:0}
+  .drop .choose{display:inline-block;margin-top:14px;background:var(--ink);color:#fff;font-size:14px;
+    font-weight:600;padding:10px 20px;border-radius:10px;pointer-events:none}
+  .choosebtn{width:100%;margin-top:10px}
+  .pickerhint{font-size:12.5px;color:var(--muted);margin-top:8px;text-align:center}
+  /* queue */
+  .queue{margin-top:14px;display:none}
+  .queue.show{display:block}
+  .file{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);
+    border-radius:13px;background:var(--card);margin-bottom:8px}
+  .file .meta{flex:1;min-width:0}
+  .file .name{font-weight:600;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .file .sub{font-size:12.5px;color:var(--muted)}
+  .badge{font-size:11px;font-weight:700;letter-spacing:.03em;padding:3px 9px;border-radius:999px;white-space:nowrap}
+  .badge.lock{background:#fef3c7;color:var(--warn)}
+  .badge.block{background:#fee2e2;color:var(--err)}
+  .badge.ok{background:#dcfce7;color:var(--ok)}
+  .badge.ready{background:#f0efee;color:var(--muted)}
+  .rm{border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:18px;line-height:1;padding:4px 6px}
+  .rm:hover{color:var(--err)}
+  .bar{height:5px;border-radius:99px;background:#f0efee;margin-top:8px;overflow:hidden;display:none}
+  .bar i{display:block;height:100%;width:0;background:var(--ink);border-radius:99px;transition:width .2s}
+  /* buttons */
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;cursor:pointer;
+    background:var(--ink);color:#fff;font:inherit;font-weight:600;font-size:15px;
+    padding:13px 26px;border-radius:12px;transition:opacity .15s,transform .05s}
+  .btn:hover{opacity:.88}.btn:active{transform:scale(.98)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+  .actions{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:16px;flex-wrap:wrap}
+  .hint{font-size:13px;color:var(--muted)}
+  .hint b{color:var(--ink)}
+  .notice{display:none;margin-top:14px;padding:13px 16px;border-radius:12px;font-size:14px;
+    background:#fffbeb;border:1px solid #fde68a;color:#92400e}
+  .notice.show{display:block}
+  .notice a.btnlink{display:inline-block;margin-top:10px;background:var(--ink);color:#fff;
+    padding:10px 18px;border-radius:10px;text-decoration:none;font-weight:600;font-size:14px}
+  /* lock card (browse) */
+  .lockcard{max-width:420px;margin:6px auto 0;padding:36px 28px;text-align:center}
+  .lockcard .icon{width:52px;height:52px;margin:0 auto 16px;border-radius:16px;background:#f5f5f4;display:grid;place-items:center}
+  .lockcard svg{width:24px;height:24px}
+  .lockcard h2{margin:0 0 8px;font-size:19px;letter-spacing:-.01em}
+  .lockcard p{margin:0 0 20px;color:var(--muted);font-size:14.5px}
+  .lockform{display:flex;gap:8px}
+  .field{flex:1;position:relative}
+  input[type=password],input[type=text],input[type=search]{
+    width:100%;font:inherit;font-size:15px;padding:12px 14px;border:1px solid var(--line);
+    border-radius:12px;background:#fff;color:var(--ink);outline:none}
+  input:focus{border-color:var(--ink);box-shadow:0 0 0 3px rgba(23,23,23,.08)}
+  .err-msg{display:none;color:var(--err);font-size:13.5px;margin-top:12px}
+  .err-msg.show{display:block}
+  @keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px)}40%{transform:translateX(7px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+  .shake{animation:shake .4s ease}
+  /* browser */
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+  .toolbar .search{flex:1;min-width:200px;position:relative}
+  .toolbar .search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:17px;height:17px;color:var(--muted);pointer-events:none}
+  .toolbar .search input{padding-left:38px}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:11px;overflow:hidden;background:#fff}
+  .seg button{border:0;background:transparent;padding:10px 16px;font:inherit;font-size:13.5px;font-weight:600;color:var(--muted);cursor:pointer}
+  .seg button.active{background:var(--ink);color:#fff}
+  .iconbtn{width:42px;height:42px;display:grid;place-items:center;border:1px solid var(--line);
+    border-radius:11px;background:#fff;cursor:pointer;color:var(--ink)}
+  .iconbtn:hover{background:#f5f5f4}
+  .iconbtn svg{width:17px;height:17px}
+  .framewrap{border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;background:#fff;box-shadow:var(--shadow)}
+  .framewrap iframe{display:block;width:100%;height:520px;border:0}
+  /* API file list */
+  .flist{display:none;border:1px solid var(--line);border-radius:var(--radius);background:#fff;box-shadow:var(--shadow);overflow:hidden}
+  .flist.show{display:block}
+  .frow{display:flex;align-items:center;gap:12px;padding:13px 16px;border-bottom:1px solid var(--line)}
+  .frow:last-child{border-bottom:0}
+  .frow .ficon{width:36px;height:36px;border-radius:10px;background:#f5f5f4;display:grid;place-items:center;
+    font-size:10.5px;font-weight:700;color:var(--muted);letter-spacing:.02em;flex:none}
+  .frow .meta{flex:1;min-width:0}
+  .frow .name{font-weight:600;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .frow .sub{font-size:12.5px;color:var(--muted)}
+  .frow .dl{font-size:13px;font-weight:600;text-decoration:none;padding:8px 14px;border-radius:9px;
+    border:1px solid var(--line);background:#fff;white-space:nowrap}
+  .frow .dl:hover{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .empty{padding:44px 20px;text-align:center;color:var(--muted);font-size:14.5px}
+  .count{font-size:13px;color:var(--muted);margin:10px 2px 0}
+  /* modal */
+  .overlay{position:fixed;inset:0;background:rgba(23,23,23,.45);backdrop-filter:blur(3px);
+    display:none;place-items:center;padding:20px;z-index:50}
+  .overlay.show{display:grid}
+  .modal{background:#fff;border-radius:20px;max-width:390px;width:100%;padding:30px 26px 24px;box-shadow:0 24px 64px rgba(0,0,0,.25)}
+  .modal .icon{width:48px;height:48px;border-radius:14px;background:#fef3c7;display:grid;place-items:center;margin-bottom:14px}
+  .modal .icon svg{width:22px;height:22px;color:var(--warn)}
+  .modal h3{margin:0 0 8px;font-size:18px;letter-spacing:-.01em}
+  .modal p{margin:0 0 18px;color:var(--muted);font-size:14px}
+  .modal .row{display:flex;gap:8px;margin-top:16px}
+  .modal .row .btn{flex:1;padding:12px 10px;font-size:14.5px}
+  /* toast */
+  .toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,16px);opacity:0;pointer-events:none;
+    background:var(--ink);color:#fff;font-size:14px;font-weight:550;padding:12px 20px;border-radius:12px;
+    transition:.25s;z-index:60;max-width:min(92vw,480px);text-align:center;box-shadow:0 12px 32px rgba(0,0,0,.25)}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  footer{margin-top:44px;text-align:center;color:var(--muted);font-size:12.5px}
+  @media (max-width:560px){
+    .limits{display:none}
+    .framewrap iframe{height:440px}
+    .lockform{flex-direction:column}
+    .hero{padding-top:32px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="brand">
+      <span class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></span>
+      DriveShare
+    </div>
+    <div class="limits"><b>≤ 50 MB</b> no password &nbsp;·&nbsp; <b>&gt; 50 MB</b> password needed &nbsp;·&nbsp; Max <b>10 GB</b></div>
+  </header>
+
+  <section class="hero">
+    <h1>Upload or browse files.</h1>
+    <p>Drop any file to upload it to the shared Drive, or unlock the library to search and download existing files — all without leaving this page.</p>
+  </section>
+
+  <div class="tabs">
+    <div class="tabbar" role="tablist">
+      <button id="tabUpload" class="active">Upload</button>
+      <button id="tabBrowse">Browse Files</button>
+    </div>
+  </div>
+
+  <!-- ============ UPLOAD ============ -->
+  <section id="panelUpload" class="panel active">
+    <div class="drop" id="dropZone" aria-label="Choose files to upload">
+      <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></div>
+      <h2>Tap to choose files</h2>
+      <p>from your phone or computer &nbsp;·&nbsp; up to <b>10 GB</b> per file<br>(desktop-e drag &amp; drop-o hobe)</p>
+      <span class="choose">Choose files</span>
+      <input type="file" id="fileInput" multiple aria-label="Choose files to upload">
+    </div>
+
+    <button class="btn ghost choosebtn" id="chooseBtn" type="button">Choose files from device</button>
+    <p class="pickerhint">Tap korar poreo file manager na khulle, page ta Chrome/Safari browser-e khulo — app-er in-chat preview onek somoy file picker block kore.</p>
+
+    <div class="queue" id="queue"></div>
+
+    <div class="actions">
+      <span class="hint">Files <b>over 50 MB</b> will ask for a password. <b>Over 10 GB</b> is not allowed.</span>
+      <button class="btn" id="uploadBtn">Upload →</button>
+    </div>
+    <div class="notice" id="uploadNotice"></div>
+  </section>
+
+  <!-- ============ BROWSE ============ -->
+  <section id="panelBrowse" class="panel">
+    <!-- locked -->
+    <div class="card lockcard" id="lockCard">
+      <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
+      <h2>Library is locked</h2>
+      <p>Enter the library password to browse, search and download all files.</p>
+      <form class="lockform" id="browseForm">
+        <div class="field"><input type="password" id="browsePass" placeholder="Library password" autocomplete="off" inputmode="numeric"></div>
+        <button class="btn" type="submit">Unlock</button>
+      </form>
+      <div class="err-msg" id="browseErr">Wrong password. Please try again.</div>
+    </div>
+
+    <!-- unlocked -->
+    <div id="browserBox" style="display:none">
+      <div class="toolbar">
+        <div class="search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+          <input type="search" id="searchInput" placeholder="Search files by name…">
+        </div>
+        <div class="seg" id="viewSeg">
+          <button data-view="list" class="active">List</button>
+          <button data-view="grid">Grid</button>
+        </div>
+        <button class="iconbtn" id="refreshBtn" title="Refresh" aria-label="Refresh">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+        </button>
+      </div>
+
+      <!-- API-powered list (used when GOOGLE_API_KEY is set below) -->
+      <div class="flist" id="fileList"></div>
+
+      <!-- Embedded Drive view: stays inside this page, never sends visitor to drive.google.com -->
+      <div class="framewrap" id="frameWrap">
+        <iframe id="driveFrame" title="Shared Drive files" loading="lazy"></iframe>
+      </div>
+      <p class="count" id="apiHint" style="display:none">Search is powered by the Google Drive API. Files open/download inside this site's own list above — you are never redirected to Drive.</p>
+      <p class="count" id="embedHint">Showing the shared library inside this page. To enable instant name search, add a free Google API key in the CONFIG at the top of the script in this file.</p>
+    </div>
+  </section>
+
+  <footer>Files are stored in the owner&rsquo;s Google Drive. Passwords on this page only gate this page&rsquo;s UI — for real secrecy, check them on a server (see note in file).</footer>
+</div>
+
+<!-- large-file password modal -->
+<div class="overlay" id="modalOverlay">
+  <div class="modal" id="modalCard">
+    <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
+    <h3>Password required</h3>
+    <p>One or more files are <b>over 50&nbsp;MB</b>. Enter the upload password to continue.</p>
+    <form id="modalForm">
+      <input type="password" id="uploadPass" placeholder="Upload password" autocomplete="off" inputmode="numeric">
+      <div class="err-msg" id="modalErr">Wrong password. Upload cancelled.</div>
+      <div class="row">
+        <button type="button" class="btn ghost" id="modalCancel">Cancel</button>
+        <button type="submit" class="btn">Verify &amp; Upload</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ================= CONFIG =================
+   Change these if needed. Everything else works as-is.
+
+   NOTE on real connections (please read once):
+   1) A static page cannot silently write into a Google Drive folder.
+      Browsing below uses Google's official embedded folder view, so
+      visitors stay inside this page (no redirect to drive.google.com).
+   2) To make uploads go STRAIGHT into Drive from here, set
+      UPLOAD_ENDPOINT to a small backend you control (e.g. a Google
+      Apps Script Web App "doPost" that saves the file into the folder,
+      or a Cloudflare Worker using a Drive service account). Until then,
+      after the password check the page opens the Drive folder in a new
+      tab where the approved file(s) can be dropped in.
+   3) GOOGLE_API_KEY unlocks instant search + clean download buttons
+      via the Drive API (free: Google Cloud Console -> enable
+      "Google Drive API" -> create an API key). Leave it empty to use
+      the embedded view only.
+   4) PINs are stored as salted, iterated SHA-256 hashes (see verifyPin),
+      so the PINs themselves never appear in this file and cannot be read
+      by inspecting the source. Honest limit: this is still client-side
+      checking of a short numeric PIN, so a determined attacker could
+      brute-force it offline. For real secrecy, check PINs on your
+      backend from step 2 instead.
+*/
+const CONFIG = {
+  FOLDER_ID: "1mRZM4b4UWlnPIflGcvw97f406OyuHliU",
+  // PINs stored hashed (salted + iterated SHA-256), never in plain text:
+  PIN_ITERATIONS: 10000,
+  UPLOAD_PIN: { salt: "525c86ef9fed1ba4", hash: "6f15c8703cdd8b34762a2e81657e40cacb1ff0239f5c16125bbf8c08d2667437" }, // files over 50 MB
+  BROWSE_PIN: { salt: "34e7d8a19a7639c5", hash: "172b0567da9c2d718b1d9bf672822fcaeabc4d4561777414a163d4c5684b3893" }, // opening the library
+  UPLOAD_ENDPOINT: "",          // e.g. "https://script.google.com/macros/s/XXXX/exec"
+  GOOGLE_API_KEY: ""            // optional, enables instant search + download list
+};
+const LIMIT_LARGE = 50 * 1024 * 1024;        // 50 MB
+const LIMIT_MAX   = 10 * 1024 * 1024 * 1024; // 10 GB
+const DRIVE_URL = "https://drive.google.com/drive/folders/" + CONFIG.FOLDER_ID;
+
+/* ================= helpers ================= */
+const $ = id => document.getElementById(id);
+function toast(msg){
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(t._h); t._h = setTimeout(()=>t.classList.remove("show"), 3200);
+}
+function fmtSize(b){
+  if (b < 1024) return b + " B";
+  const u = ["KB","MB","GB"]; let i = -1;
+  do { b /= 1024; i++; } while (b >= 1024 && i < u.length - 1);
+  return b.toFixed(b >= 100 ? 0 : 1) + " " + u[i];
+}
+function esc(s){ return s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+/* ================= PIN hashing (salted, iterated SHA-256) =================
+   The entered PIN is hashed the same way it was when CONFIG was generated
+   and compared to the stored hash — the PIN itself is never in this file. */
+async function sha256Of(bytes){
+  if (window.crypto && crypto.subtle && crypto.subtle.digest){
+    return new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  }
+  return sha256Bytes(bytes); // fallback for non-secure contexts (plain http)
+}
+async function verifyPin(pin, stored){
+  try {
+    let buf = await sha256Of(new TextEncoder().encode(stored.salt + ":" + pin));
+    for (let i = 1; i < CONFIG.PIN_ITERATIONS; i++) buf = await sha256Of(buf);
+    const hex = Array.from(buf, b => b.toString(16).padStart(2, "0")).join("");
+    let diff = hex.length ^ stored.hash.length;
+    for (let i = 0; i < Math.min(hex.length, stored.hash.length); i++)
+      diff |= hex.charCodeAt(i) ^ stored.hash.charCodeAt(i);
+    return diff === 0;
+  } catch (e) { return false; }
+}
+/* Compact pure-JS SHA-256 (bytes in -> bytes out), used only if WebCrypto is unavailable. */
+function sha256Bytes(msg){
+  const K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+  let H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+  const len = msg.length, totalLen = Math.ceil((len + 9) / 64) * 64;
+  const m = new Uint8Array(totalLen); m.set(msg); m[len] = 0x80;
+  const dv = new DataView(m.buffer);
+  dv.setUint32(totalLen - 8, Math.floor(len / 0x20000000)); dv.setUint32(totalLen - 4, (len * 8) >>> 0);
+  const w = new Uint32Array(64), rotr = (x, n) => (x >>> n) | (x << (32 - n));
+  for (let block = 0; block < totalLen; block += 64){
+    for (let t = 0; t < 16; t++) w[t] = dv.getUint32(block + t * 4);
+    for (let t = 16; t < 64; t++){
+      const s0 = rotr(w[t-15], 7) ^ rotr(w[t-15], 18) ^ (w[t-15] >>> 3);
+      const s1 = rotr(w[t-2], 17) ^ rotr(w[t-2], 19) ^ (w[t-2] >>> 10);
+      w[t] = (w[t-16] + s0 + w[t-7] + s1) >>> 0;
+    }
+    let [a,b,c,d,e,f,g,h] = H;
+    for (let t = 0; t < 64; t++){
+      const S1 = rotr(e,6) ^ rotr(e,11) ^ rotr(e,25), ch = (e & f) ^ (~e & g);
+      const t1 = (h + S1 + ch + K[t] + w[t]) >>> 0;
+      const S0 = rotr(a,2) ^ rotr(a,13) ^ rotr(a,22), maj = (a & b) ^ (a & c) ^ (b & c);
+      const t2 = (S0 + maj) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    H = [(H[0]+a)>>>0,(H[1]+b)>>>0,(H[2]+c)>>>0,(H[3]+d)>>>0,(H[4]+e)>>>0,(H[5]+f)>>>0,(H[6]+g)>>>0,(H[7]+h)>>>0];
+  }
+  const out = new Uint8Array(32), odv = new DataView(out.buffer);
+  H.forEach((v, i) => odv.setUint32(i * 4, v));
+  return out;
+}
+
+/* ================= tabs ================= */
+function showTab(name){
+  $("panelUpload").classList.toggle("active", name === "upload");
+  $("panelBrowse").classList.toggle("active", name === "browse");
+  $("tabUpload").classList.toggle("active", name === "upload");
+  $("tabBrowse").classList.toggle("active", name === "browse");
+}
+$("tabUpload").addEventListener("click", () => showTab("upload"));
+$("tabBrowse").addEventListener("click", () => showTab("browse"));
+
+/* ================= upload ================= */
+let files = [];               // {file, status}
+let largeAuthorized = false;  // set true after correct upload PIN for this session
+
+const dropZone = $("dropZone"), fileInput = $("fileInput");
+
+/* No click handler needed on the dropzone: the real <input> overlays it,
+   so a tap opens the native picker by itself (works in WebViews). */
+["dragenter","dragover"].forEach(ev => dropZone.addEventListener(ev, e => { e.preventDefault(); dropZone.classList.add("over"); }));
+["dragleave","drop"].forEach(ev => dropZone.addEventListener(ev, e => { e.preventDefault(); dropZone.classList.remove("over"); }));
+dropZone.addEventListener("drop", e => addFiles(e.dataTransfer.files));
+fileInput.addEventListener("change", () => { addFiles(fileInput.files); fileInput.value = ""; });
+$("chooseBtn").addEventListener("click", () => { try { fileInput.click(); } catch (e) {} });
+$("uploadBtn").addEventListener("click", startUpload);
+/* remove-file buttons (event delegation, no inline handlers) */
+$("queue").addEventListener("click", e => {
+  const b = e.target.closest("[data-rm]");
+  if (b) removeFile(+b.dataset.rm);
+});
+
+function addFiles(list){
+  for (const f of list) files.push({ file: f, status: "ready" });
+  renderQueue();
+}
+function removeFile(i){ files.splice(i, 1); renderQueue(); }
+
+function renderQueue(){
+  const q = $("queue");
+  if (!files.length){ q.className = "queue"; q.innerHTML = ""; return; }
+  q.className = "queue show";
+  q.innerHTML = files.map((x, i) => {
+    const f = x.file, blocked = f.size > LIMIT_MAX, large = f.size > LIMIT_LARGE && !blocked;
+    let badge;
+    if (x.status === "done")       badge = '<span class="badge ok">Uploaded</span>';
+    else if (x.status === "opened") badge = '<span class="badge ok">Folder opened</span>';
+    else if (x.status === "error") badge = '<span class="badge block">Failed</span>';
+    else if (blocked)              badge = '<span class="badge block">Over 10 GB — blocked</span>';
+    else if (large && !largeAuthorized) badge = '<span class="badge lock">&gt; 50 MB · password needed</span>';
+    else if (x.status === "uploading")  badge = '<span class="badge ready">Uploading…</span>';
+    else                           badge = '<span class="badge ready">Ready</span>';
+    return `<div class="file">
+      <div class="meta">
+        <div class="name">${esc(f.name)}</div>
+        <div class="sub">${fmtSize(f.size)}${blocked ? " · maximum allowed is 10 GB" : ""}</div>
+        <div class="bar" id="bar${i}"><i id="barFill${i}"></i></div>
+      </div>${badge}
+      <button class="rm" title="Remove" data-rm="${i}" ${x.status==="uploading"?"disabled":""}>&times;</button>
+    </div>`;
+  }).join("");
+}
+
+function startUpload(){
+  if (!files.length){ toast("Age file select koro — file picker khulchi…"); try { fileInput.click(); } catch (e) {} return; }
+  const allowed = files.filter(x => x.file.size <= LIMIT_MAX);
+  if (!allowed.length){ toast("Ei file gulo 10 GB-er upor — upload hobe na."); return; }
+  const needsPass = allowed.some(x => x.file.size > LIMIT_LARGE);
+  if (needsPass && !largeAuthorized){ openModal(); return; }
+  doUpload(allowed);
+}
+
+function doUpload(allowed){
+  if (CONFIG.UPLOAD_ENDPOINT){
+    uploadViaEndpoint(allowed);
+  } else {
+    // No backend configured: password/size rules above are enforced here.
+    // In-app previews block new tabs, so ALWAYS show an in-page link the
+    // user can tap (window.open is only a best-effort extra in real browsers).
+    let opened = false;
+    try { opened = !!window.open(DRIVE_URL, "_blank", "noopener"); } catch (e) { opened = false; }
+    const n = $("uploadNotice");
+    n.innerHTML = "Approved ✓ &mdash; " +
+      (opened ? "Drive folder new tab-e khulse." : "Browser/app new tab block korse, tai niche button dilam.") +
+      "<br>Ei button-e click kore Drive folder khule sekhane file gulo drop koro — tarpor <b>Browse Files</b>-e dekhabe." +
+      '<br><a class="btnlink" href="' + DRIVE_URL + '" target="_blank" rel="noopener">Drive folder khulo →</a>' +
+      " &nbsp;<span style=\"color:#92400e\">(Silent in-page upload-er jonno CONFIG-e <b>UPLOAD_ENDPOINT</b> bosate hobe — file-er comment-e details ache.)</span>";
+    n.classList.add("show");
+    allowed.forEach(x => x.status = "opened");
+    renderQueue();
+    toast("Drive folder-er link niche deya holo — tap kore file drop koro.");
+    n.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+}
+
+/* Direct upload when a backend endpoint is configured (XHR = real progress). */
+function uploadViaEndpoint(allowed){
+  let idx = 0;
+  const next = () => {
+    if (idx >= allowed.length){ renderQueue(); toast("Upload complete."); return; }
+    const item = allowed[idx], i = files.indexOf(item);
+    item.status = "uploading"; renderQueue();
+    const bar = $("bar" + i), fill = $("barFill" + i);
+    if (bar) bar.style.display = "block";
+    const fd = new FormData();
+    fd.append("file", item.file);
+    fd.append("folderId", CONFIG.FOLDER_ID);
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", CONFIG.UPLOAD_ENDPOINT);
+    xhr.upload.onprogress = e => { if (e.lengthComputable && fill) fill.style.width = Math.round(e.loaded / e.total * 100) + "%"; };
+    xhr.onload = () => {
+      item.status = (xhr.status >= 200 && xhr.status < 300) ? "done" : "error";
+      idx++; renderQueue(); next();
+    };
+    xhr.onerror = () => { item.status = "error"; idx++; renderQueue(); next(); };
+    xhr.send(fd);
+  };
+  next();
+}
+
+/* ---- large-file password modal ---- */
+function openModal(){
+  $("modalOverlay").classList.add("show");
+  $("modalErr").classList.remove("show");
+  const p = $("uploadPass"); p.value = ""; setTimeout(() => p.focus(), 50);
+}
+function closeModal(){ $("modalOverlay").classList.remove("show"); }
+$("modalCancel").addEventListener("click", closeModal);
+$("modalOverlay").addEventListener("click", e => { if (e.target === $("modalOverlay")) closeModal(); });
+$("modalForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (await verifyPin($("uploadPass").value.trim(), CONFIG.UPLOAD_PIN)){
+    largeAuthorized = true; closeModal(); renderQueue();
+    toast("Password accepted.");
+    doUpload(files.filter(x => x.file.size <= LIMIT_MAX));
+  } else {
+    $("modalErr").classList.add("show");
+    $("modalCard").classList.remove("shake"); void $("modalCard").offsetWidth;
+    $("modalCard").classList.add("shake");
+  }
+});
+
+/* ================= browse (PIN-protected) ================= */
+let unlocked = false, viewMode = "list", apiFiles = null;
+
+$("browseForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (await verifyPin($("browsePass").value.trim(), CONFIG.BROWSE_PIN)){
+    unlocked = true;
+    $("lockCard").style.display = "none";
+    $("browserBox").style.display = "block";
+    $("browseErr").classList.remove("show");
+    initBrowser();
+    toast("Welcome to the library.");
+  } else {
+    $("browseErr").classList.add("show");
+    $("lockCard").classList.remove("shake"); void $("lockCard").offsetWidth;
+    $("lockCard").classList.add("shake");
+  }
+});
+
+function initBrowser(){
+  if (CONFIG.GOOGLE_API_KEY){
+    $("frameWrap").style.display = "none";
+    $("embedHint").style.display = "none";
+    $("apiHint").style.display = "block";
+    loadApiFiles();
+  } else {
+    loadFrame();
+  }
+}
+function loadFrame(){
+  $("driveFrame").src = "https://drive.google.com/embeddedfolderview?id=" +
+    encodeURIComponent(CONFIG.FOLDER_ID) + "#" + viewMode;
+}
+
+/* view toggle + refresh (embedded mode) */
+$("viewSeg").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  viewMode = b.dataset.view;
+  document.querySelectorAll("#viewSeg button").forEach(x => x.classList.toggle("active", x === b));
+  if (!CONFIG.GOOGLE_API_KEY) loadFrame();
+});
+$("refreshBtn").addEventListener("click", () => {
+  if (CONFIG.GOOGLE_API_KEY){ loadApiFiles(); }
+  else { loadFrame(); toast("Refreshed."); }
+});
+
+/* ---- Drive API mode: instant search by name + download buttons ---- */
+$("searchInput").addEventListener("input", () => { if (apiFiles) renderApiList($("searchInput").value.trim().toLowerCase()); });
+
+async function loadApiFiles(){
+  const box = $("fileList");
+  box.classList.add("show");
+  box.innerHTML = '<div class="empty">Loading files…</div>';
+  try {
+    let url = "https://www.googleapis.com/drive/v3/files?" +
+      "q=" + encodeURIComponent("'" + CONFIG.FOLDER_ID + "' in parents and trashed = false") +
+      "&fields=files(id,name,mimeType,size,modifiedTime,webViewLink)&pageSize=1000&orderBy=name";
+    const res = await fetch(url, { headers: { "X-Goog-Api-Key": CONFIG.GOOGLE_API_KEY } });
+    if (!res.ok) throw new Error("API " + res.status);
+    const data = await res.json();
+    apiFiles = data.files || [];
+    renderApiList($("searchInput").value.trim().toLowerCase());
+  } catch (err) {
+    box.innerHTML = '<div class="empty">Could not load the file list. Check the API key in CONFIG.</div>';
+  }
+}
+function renderApiList(q){
+  const box = $("fileList");
+  const list = apiFiles.filter(f => !q || f.name.toLowerCase().includes(q));
+  if (!list.length){ box.innerHTML = '<div class="empty">No files match your search.</div>'; return; }
+  box.innerHTML = list.map(f => {
+    const isFolder = f.mimeType === "application/vnd.google-apps.folder";
+    const ext = !isFolder && f.name.includes(".") ? f.name.split(".").pop().slice(0, 4).toUpperCase() : "FILE";
+    const when = f.modifiedTime ? new Date(f.modifiedTime).toLocaleDateString(undefined, {day:"numeric",month:"short",year:"numeric"}) : "";
+    const size = f.size ? " · " + fmtSize(+f.size) : "";
+    const dl = "https://drive.google.com/uc?export=download&id=" + encodeURIComponent(f.id);
+    return `<div class="frow">
+      <span class="ficon">${isFolder ? "DIR" : esc(ext)}</span>
+      <div class="meta"><div class="name">${esc(f.name)}</div><div class="sub">${when}${size}</div></div>
+      <a class="dl" href="${dl}" target="_blank" rel="noopener">${isFolder ? "Open" : "Download"}</a>
+    </div>`;
+  }).join("");
+}
+
+/* search without an API key: nudge the embedded folder view is not
+   searchable across origins, so point the user to in-page find instead */
+$("searchInput").addEventListener("keydown", e => {
+  if (e.key === "Enter" && !CONFIG.GOOGLE_API_KEY && $("searchInput").value.trim()){
+    toast("Instant search needs a free Google API key — see the CONFIG note in this file. You can browse the folders above meanwhile.");
+  }
+});
+
+renderQueue();
+</script>
+</body>
+</html>
